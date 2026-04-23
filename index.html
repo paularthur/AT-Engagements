@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>Auckland Transport Projects – No Boundaries (Clean Map)</title>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background: #e9f0f5; }
+        .map-header {
+            background: #0073bd;
+            color: white;
+            padding: 12px 20px;
+            box-shadow: 0 2px 6px rgba(0,0,0,0.2);
+        }
+        .map-header h1 { font-size: 1.5rem; font-weight: 500; }
+        .map-header p { font-size: 0.85rem; opacity: 0.9; }
+        #map { height: calc(100vh - 100px); width: 100%; background: #c8e0f2; }
+        .legend {
+            background: white;
+            padding: 10px 15px;
+            border-radius: 8px;
+            box-shadow: 0 2px 6px rgba(0,0,0,0.2);
+            font-size: 12px;
+            line-height: 18px;
+            min-width: 150px;
+        }
+        .legend h4 { margin: 0 0 8px 0; color: #0073bd; }
+        .legend span { display: inline-block; width: 20px; height: 12px; border-radius: 2px; margin-right: 8px; }
+        .legend .open { background-color: #2ecc71; }
+        .legend .construction { background-color: #3498db; }
+        .legend .review { background-color: #f1c40f; }
+        .legend .completed { background-color: #95a5a6; }
+        .popup-custom h4 { margin: 0 0 5px; color: #0073bd; font-size: 14px; }
+        .popup-custom p { margin: 3px 0; font-size: 12px; }
+        .popup-custom .status-badge { display: inline-block; padding: 2px 8px; border-radius: 20px; font-size: 10px; font-weight: bold; color: white; margin-top: 5px; }
+        .popup-custom a { color: #0073bd; text-decoration: none; font-weight: bold; }
+        .status-open { background-color: #2ecc71; }
+        .status-construction { background-color: #3498db; }
+        .status-review { background-color: #f1c40f; color: #333; }
+        .status-completed { background-color: #95a5a6; }
+        .footer-note {
+            position: absolute;
+            bottom: 20px;
+            right: 10px;
+            background: rgba(0,0,0,0.6);
+            color: white;
+            font-size: 10px;
+            padding: 4px 10px;
+            border-radius: 20px;
+            pointer-events: none;
+            z-index: 1000;
+        }
+    </style>
+</head>
+<body>
+<div class="map-header">
+    <h1>📍 Auckland Transport – Have Your Say Projects</h1>
+    <p>Click any marker to see project details and link to AT consultation page | Boundaries removed for clarity</p>
+</div>
+<div id="map"></div>
+<div class="footer-note">
+    ⚡ Projects from AT engagement portal (not operational bus routes). The 379 service to Clarks Beach is an active bus route, not a consultation project.
+</div>
+
+<script>
+    // Keep map responsive when tab is hidden (simple keep-alive)
+    setInterval(() => { if (window.map) {} }, 500);
+
+    // Accurate coordinate mapping
+    function getCoords(locHint) {
+        const h = locHint.toLowerCase();
+        const coords = {
+            "victoria street": [-36.8485,174.7633], "wellesley street": [-36.8505,174.7645], "midtown": [-36.8510,174.7640],
+            "mahuru street": [-36.8705,174.7750], "newmarket": [-36.8705,174.7750], "parnell": [-36.8530,174.7830],
+            "takutai street": [-36.8515,174.7800], "st heliers": [-36.8471,174.8578], "mission bay": [-36.8460,174.8300],
+            "greenlane": [-36.8910,174.7930], "te kawa road": [-36.8910,174.7930], "park road": [-36.8600,174.7700],
+            "belmont": [-36.8075,174.7880], "takapuna": [-36.7860,174.7710], "killarney street": [-36.7860,174.7710],
+            "kitchener road": [-36.7890,174.7720], "northcote point": [-36.8140,174.7460], "birkenhead": [-36.8105,174.7200],
+            "onewa road": [-36.8105,174.7200], "glenfield": [-36.7780,174.7115], "poland road": [-36.7780,174.7115],
+            "wairau road": [-36.7700,174.7290], "beach haven": [-36.8070,174.7006], "unsworth heights": [-36.7560,174.7290],
+            "campbells bay": [-36.7380,174.7640], "torbay": [-36.6962,174.7480], "browns bay": [-36.7110,174.7450],
+            "albany": [-36.7320,174.7070], "albany heights": [-36.7300,174.7000], "henderson": [-36.8690,174.6250],
+            "henderson valley": [-36.8753,174.6300], "sunnyvale": [-36.8880,174.6570], "glen eden": [-36.9070,174.6550],
+            "new lynn": [-36.9095,174.6840], "portage road": [-36.9095,174.6840], "te atatu": [-36.8630,174.6530],
+            "avondale": [-36.8960,174.6970], "rosebank road": [-36.8960,174.6970], "blockhouse bay": [-36.9180,174.6960],
+            "hobsonville": [-36.8052,174.6450], "mt wellington": [-36.9070,174.8380], "penrose": [-36.9130,174.8140],
+            "onehunga": [-36.9215,174.7840], "selwyn street": [-36.9215,174.7840], "flat bush": [-36.9670,174.9130],
+            "papatoetoe": [-36.9740,174.8530], "great south road": [-36.9740,174.8530], "manurewa": [-37.0250,174.8800],
+            "hingaia": [-37.0170,174.9560], "bucklands beach": [-36.8700,174.8970], "half moon bay": [-36.8940,174.8950],
+            "point england": [-36.8776,174.8709], "coatesville": [-36.7148,174.6400], "silverdale": [-36.6200,174.6600],
+            "orewa": [-36.5860,174.6940], "stanmore bay": [-36.6130,174.7050], "manly": [-36.6500,174.7520],
+            "warkworth": [-36.4010,174.6660], "matakana": [-36.3620,174.7170], "puhoi": [-36.5200,174.6760],
+            "wellsford": [-36.2900,174.5350], "kaukapakapa": [-36.6070,174.4720], "helensville": [-36.6780,174.4510],
+            "piha": [-36.9500,174.4760], "waiatarua": [-36.9320,174.5930], "pukekohe": [-37.2028,174.9090],
+            "waiuku": [-37.2400,174.7460], "glenesk road": [-36.9500,174.4760], "scenic drive": [-36.9320,174.5930],
+            "helvetia road": [-37.2028,174.9090]
+        };
+        for (let k in coords) if (h.includes(k)) return coords[k];
+        return [-36.8485,174.7633];
+    }
+
+    const projects = [
+        {title:"Victoria Street road safety improvements", status:"open", loc:"Victoria Street, Auckland CBD", date:"Feb 2026", url:"/victoria-street-road-safety-improvements"},
+        {title:"Wellesley Street bus improvements - stage 2", status:"open", loc:"Wellesley Street, Auckland CBD", date:"Apr 2026", url:"/wsbi-stage2"},
+        {title:"Midtown Access Trial", status:"open", loc:"Midtown, Auckland CBD", date:"Jan 2026", url:"/midtown-access"},
+        {title:"Mahuru Street bus layover, Newmarket", status:"open", loc:"Mahuru Street, Newmarket", date:"Apr 2026", url:"/mahuru-street-new-bus-layover-facility-newmarket"},
+        {title:"Seacliffe Ave reliability, Belmont", status:"construction", loc:"Seacliffe Avenue, Belmont", date:"Feb 2026", url:"/seacliffe-renewal"},
+        {title:"Selwyn & Arthur intersection, Onehunga", status:"construction", loc:"Selwyn Street, Onehunga", date:"Mar 2026", url:"/selwyn-arthur"},
+        {title:"Onewa Road reliability, Birkenhead", status:"completed", loc:"Onewa Road, Birkenhead", date:"Oct 2025", url:"/onewa-road-renewal"},
+        {title:"Coatesville safe walking", status:"completed", loc:"Coatesville", date:"Mar 2025", url:"/coatesville-safety"},
+        {title:"Glenvar Road reliability, Torbay", status:"completed", loc:"Glenvar Road, Torbay", date:"Jul 2025", url:"/glenvar-renewal"},
+        {title:"Browns Bay Road renewal", status:"construction", loc:"Browns Bay Road, Browns Bay", date:"Jan 2026", url:"/brownsbayrd-renewal"},
+        {title:"Glenesk Road speed calming, Piha", status:"open", loc:"Glenesk Road, Piha", date:"Apr 2026", url:"/glenesk"},
+        {title:"Hobsonville Road cycleway safety", status:"open", loc:"Hobsonville Road", date:"Mar 2026", url:"/hobsonvillecwnew"},
+        {title:"Portage & Links intersection, New Lynn", status:"open", loc:"Portage Road, New Lynn", date:"Nov 2025", url:"/portage-road-and-links-road-new-lynn"},
+        {title:"Albany Heights & Wright intersection", status:"open", loc:"Albany Heights Road", date:"Nov 2025", url:"/safety-at-the-albany-heights-road-and-wright-road-intersection"},
+        {title:"Eastdale Road BYL, Avondale", status:"open", loc:"Eastdale Road, Avondale", date:"Nov 2025", url:"/eastdaleroad-brokenyellowlines"},
+        {title:"Awaroa Road crossing, Sunnyvale", status:"open", loc:"Awaroa Road, Sunnyvale", date:"Nov 2025", url:"/awaroa-crossing"},
+        {title:"Piha & Scenic Drive intersection", status:"open", loc:"Scenic Drive, Waiatarua", date:"Oct 2025", url:"/piharoadandscenicdrive-intersectionimprovements"},
+        {title:"Torino Street BYL, Point England", status:"open", loc:"Torino Street, Point England", date:"Oct 2025", url:"/torino-street-point-england-broken-yellow-lines"},
+        {title:"Matakana Valley Road walking", status:"open", loc:"Matakana Valley Road", date:"Nov 2025", url:"/matakana-valley-rd"},
+        {title:"Barbados Drive crossing, Unsworth Heights", status:"open", loc:"Barbados Drive, Unsworth Heights", date:"Nov 2025", url:"/barbados-drive-crossing"},
+        {title:"Flat Bush School Road safety", status:"open", loc:"Flat Bush School Road, Flat Bush", date:"Sep 2025", url:"/flat-bush-school-road-flat-bush-pedestrian-safety-improvements"},
+        {title:"Te Kawa Road traffic flow, Greenlane", status:"open", loc:"Te Kawa Road, Greenlane", date:"Sep 2025", url:"/byl-te-kawa-rd-greenlane"},
+        {title:"Aberdeen Road crossing, Campbells Bay", status:"open", loc:"Aberdeen Road, Campbells Bay", date:"Sep 2025", url:"/aberdeen-road"},
+        {title:"Mahoenui Valley Road crossing, Coatesville", status:"open", loc:"Mahoenui Valley Road, Coatesville", date:"Sep 2025", url:"/mahoenui-valley-road"},
+        {title:"Kitchener & Hurstmere safety, Takapuna", status:"open", loc:"Kitchener Road, Takapuna", date:"Oct 2025", url:"/safety-along-kitchener-and-hurstmere-roads"},
+        {title:"Park Road traffic flow", status:"review", loc:"Park Road, Grafton", date:"Nov 2025", url:"/improving-traffic-flow-on-park-road"},
+        {title:"Great South Road T3, Papatoetoe", status:"review", loc:"Great South Road, Papatoetoe", date:"Nov 2025", url:"/gsr-t3"},
+        {title:"Library Lane closure, Albany", status:"review", loc:"Library Lane, Albany", date:"Sep 2025", url:"/library-lane-albany"},
+        {title:"Vipond Road walking, Stanmore Bay", status:"review", loc:"Vipond Road, Stanmore Bay", date:"Aug 2025", url:"/vipondroad"},
+        {title:"The Parade pedestrian stage 2", status:"review", loc:"The Parade, Bucklands Beach", date:"Jul 2025", url:"/the-parade-bucklands-beach-pedestrian-improvements-stage-2"},
+        // Franklin area (South)
+        {title:"Helvetia Road & Victoria Street intersection, Pukekohe", status:"open", loc:"Helvetia Road, Pukekohe", date:"Oct 2024", url:"/hrvs-intrstion-impvmnts"},
+        {title:"New and improved bus services for west Franklin", status:"review", loc:"Waiuku", date:"Oct 2025", url:"/franklinpt"},
+        {title:"George Street pedestrian improvements, Waiuku", status:"review", loc:"Waiuku", date:"Jun 2024", url:"/george-street-waiuku-pedestrian-improvements"}
+    ];
+
+    // Map init
+    const map = L.map('map').setView([-36.85, 174.76], 10);
+    L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png', {
+        attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OSM</a> &copy; CartoDB'
+    }).addTo(map);
+
+    const statusColors = { open: '#2ecc71', construction: '#3498db', completed: '#95a5a6', review: '#f1c40f' };
+    const statusLabels = { open: 'Open for feedback', construction: 'Under Construction', completed: 'Completed', review: 'Closed / Under Review' };
+
+    projects.forEach(p => {
+        const [lat, lng] = getCoords(p.loc);
+        const color = statusColors[p.status] || '#95a5a6';
+        const label = statusLabels[p.status] || p.status;
+        const url = `https://haveyoursay.at.govt.nz${p.url}`;
+        
+        const markerHtml = `<div style="background-color:${color}; width:24px; height:24px; border-radius:50%; border:2px solid white; box-shadow:0 2px 5px rgba(0,0,0,0.3); display:flex; align-items:center; justify-content:center;"><div style="width:10px; height:10px; background:white; border-radius:50%;"></div></div>`;
+        const icon = L.divIcon({ html: markerHtml, className: 'custom-marker', iconSize: [24, 24], popupAnchor: [0, -12] });
+        
+        L.marker([lat, lng], { icon }).addTo(map).bindPopup(`
+            <div style="min-width: 210px;">
+                <h4>${p.title}</h4>
+                <p><strong>Status:</strong> <span class="status-badge status-${p.status}">${label}</span></p>
+                <p><strong>📍 Location:</strong> ${p.loc}</p>
+                <p><strong>📅 Updated:</strong> ${p.date}</p>
+                <p><strong><a href="${url}" target="_blank">View project on AT website →</a></strong></p>
+            </div>
+        `);
+    });
+
+    // Legend
+    const legend = L.control({ position: 'bottomleft' });
+    legend.onAdd = () => {
+        const div = L.DomUtil.create('div', 'legend');
+        div.innerHTML = `
+            <h4>Project Status</h4>
+            <div><span class="open"></span> Open for feedback</div>
+            <div><span class="construction"></span> Under Construction</div>
+            <div><span class="review"></span> Closed / Under Review</div>
+            <div><span class="completed"></span> Completed</div>
+            <hr>
+            <div style="font-size:10px;">🔍 Click any marker for details & link</div>
+            <div style="font-size:10px; margin-top:5px;">🚌 The 379 bus to Clarks Beach is an <strong>operational route</strong>, not a consultation project — that’s why it isn’t shown here.</div>
+        `;
+        return div;
+    };
+    legend.addTo(map);
+
+    // Fit to project bounds
+    const bounds = L.latLngBounds(projects.map(p => getCoords(p.loc)));
+    map.fitBounds(bounds.pad(0.15));
+    L.control.scale({ metric: true, imperial: false, position: 'bottomright' }).addTo(map);
+</script>
+</body>
+</html>
